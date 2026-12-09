@@ -21,6 +21,7 @@ function canUseCommand(client, ctx, def) {
   if (slash?.guildId && ctx.guild?.id !== slash.guildId) return false;
   if (!ctx.guild && slash?.contexts && !slash.contexts.some(n=>n === 1 || n === 2)) return false;
   if (def.guildOnlyIds && !def.guildOnlyIds.includes(ctx.guildId)) return false;
+  if (def.slash?.name === "contributor") return canManageContributors(ctx);
   if (permissionByName[name] && !has(permissionByName[name])) return false;
   if (["checkin","grammar"].includes(name)) {
     if (ctx.channel?.parentId !== CATEGORY_ID || (!has(P.Administrator) && !role(STAFF_ROLE_ID))) return false;
@@ -31,6 +32,14 @@ function canUseCommand(client, ctx, def) {
   if (name === "noreply" && (ctx.guild?.id !== GUILD_ID || ctx.channel?.parentId !== CATEGORY_ID || !role(STAFF_ROLE_ID))) return false;
   return true;
 }
+
+function canManageContributors(ctx) {
+  return ctx.guild?.id === GUILD_ID && (
+    Boolean(ctx.member?.permissions?.has?.(P.Administrator)) ||
+    Boolean(ctx.member?.roles?.cache?.has(STAFF_ROLE_ID))
+  );
+}
+
 function category(def) {
   const source = def.source || "";
   if (def.ownerOnly || ["reload","terminal"].includes(def.slash?.name)) return "dev";
@@ -42,4 +51,4 @@ function category(def) {
   if (/Main/.test(source) || ["help","ping","invite"].includes(def.slash?.name)) return "main";
   return "util";
 }
-module.exports = { canUseCommand, category };
+module.exports = { canUseCommand, canManageContributors, category };

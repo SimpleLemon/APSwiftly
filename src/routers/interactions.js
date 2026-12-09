@@ -1,6 +1,7 @@
 "use strict";
 
 const { Context, normalizePayload } = require("../context");
+const { canUseCommand, canManageContributors } = require("../services/commandAccess");
 
 class ComponentContext extends Context {
   constructor({ client, interaction, def }) {
@@ -124,7 +125,7 @@ async function handleComponent(client, interaction) {
       if (source.includes("dev-panel-menu")) permitted = client.ownerIds.includes(ctx.authorId);
       else if (/settingsmenu-interactions|leveling-interactions/.test(source)) permitted = has("ManageGuild");
       else if (/welcomer-interactions|leave-interactions|logs-interaction/.test(source)) permitted = has("ManageChannels");
-      else if (source.includes("slash-contributor")) permitted = has("Administrator");
+      else if (source.includes("slash-contributor")) permitted = canManageContributors(ctx);
       if (!permitted) { await ctx.reply("You no longer have permission to use this control.", { flags: 64 }); return true; }
       await def.execute(ctx);
     } catch (error) {
@@ -155,7 +156,7 @@ async function handleSlash(client, interaction) {
 
   const ctx = new ComponentContext({ client, interaction, def });
   ctx.options = interaction.options;
-  if (!require("../services/commandAccess").canUseCommand(client, ctx, def)) {
+  if (!canUseCommand(client, ctx, def)) {
     await ctx.reply("This command is not available to you here.", { flags: 64 });
     return true;
   }

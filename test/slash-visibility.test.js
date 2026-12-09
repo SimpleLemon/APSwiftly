@@ -5,7 +5,7 @@ const assert = require("node:assert/strict");
 const axios = require("axios");
 const { Collection, MessageFlags } = require("discord.js");
 const { createBot } = require("../src/client");
-const { handleSlash } = require("../src/routers/interactions");
+const { handleComponent, handleSlash } = require("../src/routers/interactions");
 const { GUILD_ID, CATEGORY_ID, STAFF_ROLE_ID } = require("../src/services/checkins");
 
 // Audited against the last pre-migration commit, bcaf5c3. A reply/edit cannot
@@ -95,6 +95,7 @@ for (const [names, ephemeral] of [[PUBLIC, false], [PRIVATE, true]]) {
   for (const name of names) {
     test(`/${name} preserves ${ephemeral ? "private" : "public"} response visibility`, async t => {
       const { client, interaction, messages, errors } = fixture(t, name);
+      if (name === "contributor") interaction.member.roles.cache.clear();
       await handleSlash(client, interaction);
       assert.deepEqual(errors, []);
       assert.ok(messages.length, "command must complete its response");
@@ -123,11 +124,12 @@ for (const name of ["senddm", "noreply", "addhours"]) {
   });
 }
 
-for (const name of ["addhours", "senddm", "noreply", "terminal"]) {
+for (const name of ["addhours", "contributor", "senddm", "noreply", "terminal"]) {
   test(`/${name} rejects unauthorized users privately without side effects`, async t => {
     const { client, interaction, messages, dms, channelMessages } = fixture(t, name);
     interaction.member.permissions.has = () => false;
     interaction.member.roles.cache.clear();
+    interaction.guild.channels.create = async () => assert.fail("Unexpected channel creation");
     client.ownerIds = [];
     await handleSlash(client, interaction);
     assert.equal(interaction.deferred, false);
@@ -139,6 +141,62 @@ for (const name of ["addhours", "senddm", "noreply", "terminal"]) {
     assert.equal(Number(client.db.getGlobalUserVar("target", "hours", "custom")), 0);
   });
 }
+
+test("an APStudy Manager without Administrator can use /contributor and Update Info", async t => {
+  const { client, interaction, messages, errors, dms, channelMessages } = fixture(t, "contributor");
+  interaction.member.permissions.has = () => false;
+  assert.equal(client.services.slash.globalDefinitions().some(def => def.name === "contributor"), false);
+  const definition = client.services.slash.guildDefinitions(GUILD_ID).find(def => def.name === "contributor");
+  assert.ok(definition);
+  assert.equal(definition.default_member_permissions, undefined);
+
+  await handleSlash(client, interaction);
+  assert.equal(messages.at(-1).payload.embeds[0].data.title, "Success!");
+  assert.equal(dms.length, 1);
+  const buttonId = channelMessages[0].components[0].toJSON().components[0].custom_id;
+
+  let modal;
+  const button = {
+    ...interaction, customId: buttonId, deferred: false, replied: false,
+    isButton: () => true,
+    async showModal(builder) { modal = builder.toJSON(); },
+  };
+  await handleComponent(client, button);
+  assert.equal(modal.custom_id, "ainfomodal");
+
+  let pinned = false;
+  interaction.channel.send = async payload => {
+    channelMessages.push(payload);
+    return { async pin() { pinned = true; } };
+  };
+  const submit = {
+    ...button, customId: modal.custom_id, isButton: () => false,
+    isAnySelectMenu: () => false, isModalSubmit: () => true,
+    fields: { getTextInputValue: () => "Test information" },
+  };
+  interaction.member.roles.cache.clear();
+  await handleComponent(client, submit);
+  assert.match(messages.at(-1).payload.content, /no longer have permission/);
+  assert.equal(messages.at(-1).ephemeral, true);
+  assert.equal(channelMessages.length, 1);
+
+  interaction.member.roles.cache.set(STAFF_ROLE_ID, {});
+  await handleComponent(client, { ...submit, replied: false });
+  assert.equal(messages.at(-1).payload.content, "Success!");
+  assert.equal(messages.at(-1).ephemeral, true);
+  assert.equal(channelMessages.length, 2);
+  assert.equal(pinned, true);
+  assert.deepEqual(errors, []);
+});
+
+test("/contributor rejects Administrators from other guilds", async t => {
+  const { client, interaction, messages } = fixture(t, "contributor");
+  interaction.guild.id = "other-guild";
+  interaction.guild.channels.create = async () => assert.fail("Unexpected channel creation");
+  await handleSlash(client, interaction);
+  assert.equal(messages[0].ephemeral, true);
+  assert.match(messages[0].payload.content, /not available/);
+});
 
 test("visibility audit covers every registered slash command", t => {
   const { client } = fixture(t, "echo");

@@ -111,17 +111,6 @@ const SLASH_DEFINITIONS = {
       { type: 3, name: "reason", description: "Reason for kick" },
     ],
   },
-  contributor: {
-    description: "Add an APStudy contributor",
-    default_member_permissions: "8",
-    integration_types: [0],
-    contexts: [0],
-    options: [
-      { type: 6, name: "user", description: "Contributor @ User", required: true },
-      { type: 3, name: "channelname", description: "Channel Name (ap-coursename)", required: true },
-    ],
-  },
-
   // ---- user-app commands ----------------------------------------------
   // `randomcolor`, `report` and `about` were deleted from the application by
   // the legacy `acreate` command and have no handlers, so they are intentionally
@@ -155,6 +144,14 @@ const SLASH_DEFINITIONS = {
   },
 
   // ---- guild-scoped commands ------------------------------------------
+  contributor: {
+    guildId: "859910344393883710",
+    description: "Add an APStudy contributor",
+    options: [
+      { type: 6, name: "user", description: "Contributor @ User", required: true },
+      { type: 3, name: "channelname", description: "Channel Name (ap-coursename)", required: true },
+    ],
+  },
   noreply: {
     guildId: "859910344393883710",
     description: "Send a no-reply channel reminder DM.",

@@ -7,7 +7,6 @@ const {
   ChannelType,
   EmbedBuilder,
   ModalBuilder,
-  PermissionFlagsBits,
   TextInputBuilder,
   TextInputStyle,
 } = require("discord.js");
@@ -42,24 +41,13 @@ function disabledReplyRow() {
   );
 }
 
-function missingAdministratorEmbed() {
-  return new EmbedBuilder()
-    .setTitle("Missing Permissions")
-    .setColor("#FF0000")
-    .setDescription("You are missing `Administrator` permissions needed to run this command!");
-}
-
 const contributorCommand = {
   slash: { name: "contributor" },
   info: {
     description: "Create a Channel with a contributor",
-    perms: ["`SendMessages,ManageChannels`"],
+    perms: ["`Administrator` or `APStudy Manager`"],
   },
   async execute(ctx) {
-    if (!ctx.member?.permissions?.has(PermissionFlagsBits.Administrator)) {
-      return ctx.reply({ embeds: [missingAdministratorEmbed()] }, { flags: 64 });
-    }
-
     const target = ctx.options.getUser("user");
     const channelName = ctx.options.getString("channelname");
 
@@ -125,10 +113,6 @@ const ainfoButton = {
   component: "button",
   customId: "ainfo",
   async execute(ctx) {
-    if (!ctx.member?.permissions?.has(PermissionFlagsBits.Administrator)) {
-      return ctx.reply({ embeds: [missingAdministratorEmbed()] }, { flags: 64 });
-    }
-
     const modal = new ModalBuilder().setTitle("APStudy Contributor Information").setCustomId("ainfomodal");
     modal.addComponents(
       ...MODAL_FIELDS.map((field) =>
